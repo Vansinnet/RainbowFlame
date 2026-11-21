@@ -79,3 +79,13 @@ Not covered: a patch that changes something both sides edited (it stops; it does
 anything in game. The pipeline changes no runtime Lua and produced no new payload bytes, so there
 is nothing new to test in game until it rebuilds for a real patch; then the README's smallest
 check applies (fresh start, `/reforge` all active, staff, flamer, impact and Soulblaze colours).
+
+## In-game tests still open
+
+What has been built and not yet seen in the game, one line per test (format in `docs/testing.md`; `python -I tools\mod-status.py --open-tests` lists every mod's). Remove a line when its test has been run and record the result under Runtime status. Older "untested" notes elsewhere in this file are history: this list is the current one.
+
+- [mission] Play a mission with an Inferno staff or Zealot flamer and a custom Color -> flame, wall impacts and enemy Soulblaze show the chosen colours, and /reforge reports 166 of 166 files active. (released; open since 2026-11-15)
+- [team] Watch a teammate fire an Inferno staff or a flamer with your custom Color set -> their flame follows your colour settings, with no flat colour squares. (released; open since 2026-10-03)
+- [psykanium] Set the staff's Opacity to 0.3, then Rainbow on with Speed 1 -> the flame is clearly more transparent, and the rainbow cycles faster than at 0.125. (released; open since 2026-10-03)
+- [psykanium] Step Color through red, yellow, cyan, violet and pink and fire at a wall each time -> every wall impact shows that preset's colour, never flat squares. (released; open since 2026-10-03)
+- [hub] Start the game with Polychromatic installed -> RainbowFlame reports that Polychromatic replaces the same files, leaves them to it and keeps its own custom effects off, with no crash. (released; open since 2026-10-27)
