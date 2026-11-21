@@ -1,5 +1,10 @@
 # RainbowFlame design notes
 
+Status 2026-11-21: 1.4.5, ModID `RainbowFlame`, released: tag `v1.4.5` (Nexus 1.4.5). It ships 166 Reforge files and Reforge library 3.
+The payload is unchanged since 1.4.1; 1.4.4 and 1.4.5 changed only `scripts/mods/RainbowFlame/reforge.lua` (Reforge library 2, then 3).
+Verified: `reforge verify` 166 of 166 offline (2026-10-27, Darktide 1.13.3), and in game what Runtime status lists.
+A mission, a teammate's flame, Opacity, Rainbow speed, the other impact presets and Polychromatic are not seen in game (the list at the end).
+
 The resource research and the history of every edit are in
 [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md). This file holds how the payload is kept working.
 
@@ -77,8 +82,14 @@ Evidence (offline, 2026-10-27, Darktide 1.13.3, `reforge verify` 166 of 166):
 
 Not covered: a patch that changes something both sides edited (it stops; it does not merge), and
 anything in game. The pipeline changes no runtime Lua and produced no new payload bytes, so there
-is nothing new to test in game until it rebuilds for a real patch; then the README's smallest
-check applies (fresh start, `/reforge` all active, staff, flamer, impact and Soulblaze colours).
+is nothing new to test in game until it rebuilds for a real patch. The smallest check then: a fresh
+start, `/reforge` all active, and the staff, flamer, impact and Soulblaze colours.
+
+## Runtime status
+
+- Game start with VFX Swapper, 2026-11-15, Darktide 1.13.0-b819406, Reforge library 3: no restart message, 166 of 166 files served.
+- Psykanium, 1.4.3 (same payload as 1.4.5), Darktide 1.13.0, as the README records it: `/reforge` 166 files active.
+- Same Psykanium check: original, custom Color with an impact preset, Rainbow and enemy Soulblaze colours worked with no errors.
 
 ## In-game tests still open
 
