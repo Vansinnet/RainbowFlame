@@ -3,7 +3,7 @@
 Status 2026-11-21: 1.4.5, ModID `RainbowFlame`, released: tag `v1.4.5` (Nexus 1.4.5). It ships 166 Reforge files and Reforge library 3.
 The payload is unchanged since 1.4.1; 1.4.4 and 1.4.5 changed only `scripts/mods/RainbowFlame/reforge.lua` (Reforge library 2, then 3).
 Verified: `reforge verify` 166 of 166 offline (2026-10-27, Darktide 1.13.3), and in game what Runtime status lists.
-A mission, a teammate's flame, Opacity, Rainbow speed, the other impact presets and Polychromatic are not seen in game (the list at the end).
+A mission, a teammate's flame, Opacity, Rainbow speed, the other impact presets are not seen in game (the list at the end). Coexistence with Polychromatic is not tested and will not be: the user does not use it, and wrote the test off on 2026-11-22.
 
 The resource research and the history of every edit are in
 [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md). This file holds how the payload is kept working.
@@ -99,4 +99,3 @@ What has been built and not yet seen in the game, one line per test (format in `
 - [team] Watch a teammate fire an Inferno staff or a flamer with your custom Color set -> their flame follows your colour settings, with no flat colour squares. (released; open since 2026-10-03)
 - [psykanium] Set the staff's Opacity to 0.3, then Rainbow on with Speed 1 -> the flame is clearly more transparent, and the rainbow cycles faster than at 0.125. (released; open since 2026-10-03)
 - [psykanium] Step Color through red, yellow, cyan, violet and pink and fire at a wall each time -> every wall impact shows that preset's colour, never flat squares. (released; open since 2026-10-03)
-- [hub] Start the game with Polychromatic installed -> RainbowFlame reports that Polychromatic replaces the same files, leaves them to it and keeps its own custom effects off, with no crash. (released; open since 2026-10-27)
