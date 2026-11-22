@@ -96,5 +96,8 @@ start, `/reforge` all active, and the staff, flamer, impact and Soulblaze colour
 
 What has been built and not yet seen in the game, one line per test (format in `docs/testing.md`; `python -I tools\mod-status.py --open-tests` lists every mod's). Remove a line when its test has been run and record the result under Runtime status. Older "untested" notes elsewhere in this file are history: this list is the current one.
 
-- [mission] Play a mission with an Inferno staff or Zealot flamer and a custom Color -> flame, wall impacts and enemy Soulblaze show the chosen colours, and /reforge reports 166 of 166 files active. (released; open since 2026-11-15)
-- [team] Watch a teammate fire an Inferno staff or a flamer with your custom Color set -> their flame follows your colour settings, with no flat colour squares. (released; open since 2026-10-03)
+## In-game tests written off
+Written off 2026-11-22: the user judged these to confirm features that already work for players; only tests that could reveal a hidden problem (a log error, something left on screen or in memory, a stuck input) stay open. Never run; kept as a record of what was not seen in game.
+
+- [mission] Play a mission with an Inferno staff or Zealot flamer and a custom Color -> flame, wall impacts and enemy Soulblaze show the chosen colours, and /reforge reports 166 of 166 files active.
+- [team] Watch a teammate fire an Inferno staff or a flamer with your custom Color set -> their flame follows your colour settings, with no flat colour squares.
