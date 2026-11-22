@@ -3,7 +3,7 @@
 Status 2026-11-21: 1.4.5, ModID `RainbowFlame`, released: tag `v1.4.5` (Nexus 1.4.5). It ships 166 Reforge files and Reforge library 3.
 The payload is unchanged since 1.4.1; 1.4.4 and 1.4.5 changed only `scripts/mods/RainbowFlame/reforge.lua` (Reforge library 2, then 3).
 Verified: `reforge verify` 166 of 166 offline (2026-10-27, Darktide 1.13.3), and in game what Runtime status lists.
-A mission, a teammate's flame, Opacity, Rainbow speed, the other impact presets are not seen in game (the list at the end). Coexistence with Polychromatic is not tested and will not be: the user does not use it, and wrote the test off on 2026-11-22.
+A mission and a teammate's flame are not seen in game (the list at the end). Coexistence with Polychromatic is not tested and will not be: the user does not use it, and wrote the test off on 2026-11-22.
 
 The resource research and the history of every edit are in
 [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md). This file holds how the payload is kept working.
@@ -90,6 +90,7 @@ start, `/reforge` all active, and the staff, flamer, impact and Soulblaze colour
 - Game start with VFX Swapper, 2026-11-15, Darktide 1.13.0-b819406, Reforge library 3: no restart message, 166 of 166 files served.
 - Psykanium, 1.4.3 (same payload as 1.4.5), Darktide 1.13.0, as the README records it: `/reforge` 166 files active.
 - Same Psykanium check: original, custom Color with an impact preset, Rainbow and enemy Soulblaze colours worked with no errors.
+- Psykanium, 2026-11-22, Darktide 1.13.0-b819406, 1.4.5, Psyker with the Purgatus staff (mod enabled for the test): Opacity 1 then 0.3 made the flame clearly more transparent; Rainbow at Speed 1 cycled clearly faster than at 0.125, still transparent. Hue 0, 60, 180, 280 and 330 (red, yellow, cyan, violet, pink) each gave wall impacts in that colour with no flat squares (the player's report, a screenshot per colour). No RainbowFlame error in the log.
 
 ## In-game tests still open
 
@@ -97,5 +98,3 @@ What has been built and not yet seen in the game, one line per test (format in `
 
 - [mission] Play a mission with an Inferno staff or Zealot flamer and a custom Color -> flame, wall impacts and enemy Soulblaze show the chosen colours, and /reforge reports 166 of 166 files active. (released; open since 2026-11-15)
 - [team] Watch a teammate fire an Inferno staff or a flamer with your custom Color set -> their flame follows your colour settings, with no flat colour squares. (released; open since 2026-10-03)
-- [psykanium] Set the staff's Opacity to 0.3, then Rainbow on with Speed 1 -> the flame is clearly more transparent, and the rainbow cycles faster than at 0.125. (released; open since 2026-10-03)
-- [psykanium] Step Color through red, yellow, cyan, violet and pink and fire at a wall each time -> every wall impact shows that preset's colour, never flat squares. (released; open since 2026-10-03)
