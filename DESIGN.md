@@ -87,6 +87,7 @@ start, `/reforge` all active, and the staff, flamer, impact and Soulblaze colour
 
 ## Runtime status
 
+- Dauntless patch (game build 27094492, 2026-12-07): `reforge verify` matches 152 of 166 files, so Reforge refuses the changed ones and players see stock effects there. `rebuild_payload.py --out` stops at "payload/direct/ac7ddd2788c1ef1f (from bundle/ac7ddd2788c1ef1f): clone source layout changed"; the patch also brought material format 68 (BurningTertium's rebuild) and a new particle version (RainbowBarrels'). Not rebuilt yet; the user deferred the format work.
 - Game start with VFX Swapper, 2026-11-15, Darktide 1.13.0-b819406, Reforge library 3: no restart message, 166 of 166 files served.
 - Psykanium, 1.4.3 (same payload as 1.4.5), Darktide 1.13.0, as the README records it: `/reforge` 166 files active.
 - Same Psykanium check: original, custom Color with an impact preset, Rainbow and enemy Soulblaze colours worked with no errors.
