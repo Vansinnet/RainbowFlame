@@ -55,9 +55,19 @@ found by following the clones: each cloned particle names custom materials where
 named stock ones, and each custom child names custom parents where its stock child named stock
 parents.
 
+Structure-aware merges (added for Darktide 1.14.0): a material template whose whole bytes both
+sides changed is merged section by section (header, the three resource tables, variables, values,
+trailer); RainbowFlame's rows appended to a material buffer move onto the stock buffer with the
+same rows and size, and the buffers after it shift (`move_buffer_edits`); a program's metadata
+segment (cbuffer table first, format `META_WIDTHS`) that both changed is merged row by row by name
+hash (`merge_segment`); when the stock dropped program pairs, units are aligned by the cbuffer names
+in their metadata and the dropped units go with their metadata (`align_units`); a cloned particle
+takes its source's new record layout and its identifiers are swapped by unique occurrence.
+
 It stops, naming the file, on anything it cannot merge mechanically: a new material or shader
-version, a changed frame count, a part both sides changed (for example a stock child material that
-gains a variable, which RainbowFlame also extends), an edited instruction that no longer aligns,
+version, an edited frame the stock dropped, a section, row word or buffer both sides changed (for
+example a stock child material that gains a variable, which RainbowFlame also extends), an edited
+instruction that no longer aligns,
 an identifier that is gone or no longer unique, a bundle chunk that no longer fits the stock
 layout. That needs the stopped file's builder and REVERSE_ENGINEERING.md again. The recipe belongs
 to the payload it was recorded with (`payload_sha256`); after changing the payload by other means,
@@ -87,7 +97,7 @@ start, `/reforge` all active, and the staff, flamer, impact and Soulblaze colour
 
 ## Runtime status
 
-- Dauntless patch (game build 27094492, 2026-12-07): `reforge verify` matches 152 of 166 files, so Reforge refuses the changed ones and players see stock effects there. `rebuild_payload.py --out` stops at "payload/direct/ac7ddd2788c1ef1f (from bundle/ac7ddd2788c1ef1f): clone source layout changed"; the patch also brought material format 68 (BurningTertium's rebuild) and a new particle version (RainbowBarrels'). Not rebuilt yet; the user deferred the format work.
+- Darktide 1.14.0 (Dauntless patch, game build 27094492), rebuilt 2026-12-08: the patch brought material format 68, shader format 45, particle version 108 (16 bytes shorter clones), a new 64-byte cbuffer ahead of the material buffer in every shader material (registers and buffer offsets moved, program metadata version 5 with more rows), changed resource tables in material templates, and dropped two program pairs (4 units) from 36 preset materials. With the merges above `rebuild_payload.py` rebuilt all 166 files: 118 templates merged by section, 174 registration groups and 132 metadata segments merged by row, 144 payload frames dropped with the stock's, 404 programs transplanted (4 onto changed stock programs; every other edited program's stock body was unchanged, which also confirms the unit alignment). `reforge verify`: 166 of 166. A second run from the newly recorded recipe gives all 166 files identical. Not seen in game yet.
 - Game start with VFX Swapper, 2026-11-15, Darktide 1.13.0-b819406, Reforge library 3: no restart message, 166 of 166 files served.
 - Psykanium, 1.4.3 (same payload as 1.4.5), Darktide 1.13.0, as the README records it: `/reforge` 166 files active.
 - Same Psykanium check: original, custom Color with an impact preset, Rainbow and enemy Soulblaze colours worked with no errors.
@@ -96,6 +106,8 @@ start, `/reforge` all active, and the staff, flamer, impact and Soulblaze colour
 ## In-game tests still open
 
 What has been built and not yet seen in the game, one line per test (format in `docs/testing.md`; `python -I tools\mod-status.py --open-tests` lists every mod's). Remove a line when its test has been run and record the result under Runtime status. Older "untested" notes elsewhere in this file are history: this list is the current one.
+
+- [psykanium] Start the game fresh with RainbowFlame enabled on Darktide 1.14.0, run `/reforge`, then fire the Purgatus staff and a flamer at a wall and an enemy with Rainbow on and with a custom Color, and look at Soulblaze on enemies -> 166 files active, the flames, impacts and Soulblaze take the chosen colours, no flat squares, no RainbowFlame error in the log. (unreleased; open since 2026-12-08)
 
 ## In-game tests written off
 Written off 2026-11-22: the user judged these to confirm features that already work for players; only tests that could reveal a hidden problem (a log error, something left on screen or in memory, a stuck input) stay open. Never run; kept as a record of what was not seen in game.

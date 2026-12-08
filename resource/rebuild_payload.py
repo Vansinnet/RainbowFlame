@@ -57,8 +57,10 @@ DXC = Path(os.environ.get("RF_DXC", WORKSPACE / "tools/dxc/bin/x64"))
 RECIPE = HERE / "rebuild_recipe.json"
 PAYLOAD = MOD  # folder holding payload/ (--payload)
 OVERLAY = None  # older stock files laid out like the game's, used where present (--stock)
-KNOWN_VERSIONS = {61, 62}
-SHADER_VERSION = 43
+KNOWN_VERSIONS = {61, 62, 68}
+SHADER_VERSIONS = {43, 45}
+# Per-program metadata after each framed program: u32 rows per table (cbuffers first).
+META_WIDTHS = (6, 0, 0, 7, 7, 7, 7, 4, 3, 3)
 NONE = 0xFFFFFFFF
 PARTICLE = 0xA8193123526FAD64
 MATERIAL = 0xEAC0B497876ADEDF
@@ -560,7 +562,7 @@ def stream(data):
     need(so == 28 + ms and (to == NONE or to == so + ss), "material envelope changed")
     s = data[so:so + ss]
     h = W(s, 0, 12)
-    need(h[0] == SHADER_VERSION, f"shader version {h[0]} is new; check the format before adding it")
+    need(h[0] in SHADER_VERSIONS, f"shader version {h[0]} is new; check the format before adding it")
     out.update(shader=h, ctx=s[48:h[4]], cond=s[h[4]:h[6]], dep=s[h[6]:h[8]], group=s[h[8]:h[8] + h[9]],
                gap=s[h[8] + h[9]:h[10]], dev=s[h[10]:h[10] + h[11]], pad=s[h[10] + h[11]:h[5]], defaults=s[h[5]:])
     out["tail"] = data[to:to + ts] if to != NONE else None
@@ -724,20 +726,139 @@ def pick(a, v, b, what):
     raise Fail(f"{what}: changed by both RainbowFlame and the game")
 
 
+def template_sections(block):
+    """Material template: header (parent name), resource tables, variables, values, trailer."""
+    c, parts = Cur(block), {}
+    parts["head"] = c.read(20)
+    for name, width in (("t4", 4), ("t12", 12), ("t8", 8), ("vars", 20)):
+        start = c.p
+        c.read(width * c.w()[0])
+        parts[name] = block[start:c.p]
+    start = c.p
+    c.read(c.w()[0])
+    parts["vals"] = block[start:c.p]
+    parts["trail"] = block[c.p:]
+    need(b"".join(parts.values()) == block, "material template sections")
+    return parts
+
+
+def merge_template(a, v, b):
+    """Whole-template pick, else section by section: Darktide 1.14.0 changed the resource tables
+    and trailer of templates whose variables and values RainbowFlame edits."""
+    if a == v or a == b or v == b:
+        return pick(a, v, b, "material template")
+    sa, sv, sb = template_sections(a), template_sections(v), template_sections(b)
+    return b"".join(pick(sa[k], sv[k], sb[k], f"material template {k}") for k in sa)
+
+
 def merge_groups(ga, gv, gb):
     a, v, b = parse_groups(ga), parse_groups(gv), parse_groups(gb)
     need([g["key"] for g in a] == [g["key"] for g in v] == [g["key"] for g in b], "registration groups changed")
     out = []
     for x, y, z in zip(a, v, b):
-        g = {k: pick(x[k], y[k], z[k], f"group {x['key']:08x} {k}") for k in
-             ("key", "alloc", "res", "assoc", "tech", "trailer")}
-        need(len(x["bufs"]) == len(y["bufs"]) == len(z["bufs"]), "registration buffer count changed")
-        g["bufs"] = [pick(p, q, r, f"group {x['key']:08x} buffer {i}")
-                     for i, (p, q, r) in enumerate(zip(x["bufs"], y["bufs"], z["bufs"]))]
+        g = {k: pick(x[k], y[k], z[k], f"group {x['key']:08x} {k}") for k in ("key", "res", "assoc", "tech", "trailer")}
+        need(len(x["bufs"]) == len(y["bufs"]), "payload changed the registration buffer count")
+        if len(x["bufs"]) == len(z["bufs"]) and x["alloc"] in (y["alloc"], z["alloc"]):
+            g["alloc"] = pick(x["alloc"], y["alloc"], z["alloc"], f"group {x['key']:08x} alloc")
+            g["bufs"] = [pick(p, q, r, f"group {x['key']:08x} buffer {i}")
+                         for i, (p, q, r) in enumerate(zip(x["bufs"], y["bufs"], z["bufs"]))]
+        else:
+            g["bufs"], g["alloc"] = move_buffer_edits(x, y, z)
         out.append(g)
     data = groups_bytes(out)
     need(groups_bytes(b) == gb and groups_bytes(v) == gv, "registration buffer round trip")
     return data
+
+
+def move_buffer_edits(x, y, z):
+    """RainbowFlame appends rows to a material buffer and grows it; Darktide 1.14.0 inserted a
+    buffer ahead of it. Apply each append to the stock buffer whose rows and size equal the old
+    stock's, and move the buffers after it."""
+    bufs, alloc, grown = [list(r) for r in z["bufs"]], z["alloc"], 0
+    for i, ((ra, sa, _), (rv, sv, _)) in enumerate(zip(x["bufs"], y["bufs"])):
+        if (ra, sa) == (rv, sv):
+            continue
+        need(rv[:len(ra)] == ra and sv >= sa, f"group {x['key']:08x} buffer {i}: payload edit is not an append")
+        hits = [j for j, (rb, sb, _) in enumerate(z["bufs"]) if rb == ra and sb == sa]
+        need(len(hits) == 1, f"group {x['key']:08x} buffer {i}: {len(hits)} matching stock buffers")
+        target = bufs[hits[0]]
+        start, delta = target[2], sv - sa
+        target[0], target[1] = rv, sv
+        for other in bufs:
+            if other is not target and other[2] > start and other[1] < 1024:
+                other[2] += delta
+        alloc += delta
+        grown += delta
+    need(grown == y["alloc"] - x["alloc"], f"group {x['key']:08x}: allocation growth {grown} differs from the payload's")
+    return [tuple(r) for r in bufs], alloc
+
+
+def program_metadata(segment):
+    c, tables = Cur(segment), []
+    for width in META_WIDTHS:
+        need(c.p + 4 <= len(segment), "program metadata truncated")
+        n = c.w()[0]
+        need(n <= 512 and (width or n == 0) and c.p + 4 * width * n <= len(segment), "program metadata table")
+        tables.append([tuple(c.w(width)) for _ in range(n)] if width else n)
+    return tables, segment[c.p:]
+
+
+def program_metadata_bytes(tables, rest):
+    out = b""
+    for width, table in zip(META_WIDTHS, tables):
+        out += words([len(table)]) + b"".join(words(r) for r in table) if width else words([table])
+    return out + rest
+
+
+def merge_segment(a, v, b, what):
+    """merge_words, else table by table: a program's metadata after Darktide 1.14.0 (version 5)
+    can hold more cbuffer rows with other registers. RainbowFlame changes words of existing rows
+    (its material buffer's size); each such word moves to the stock row with the same name hash."""
+    try:
+        return merge_words(a, v, b, what)
+    except Fail:
+        pass
+    (ta, ra), (tv, rv), (tb, rb) = program_metadata(a), program_metadata(v), program_metadata(b)
+    need(program_metadata_bytes(ta, ra) == a and program_metadata_bytes(tv, rv) == v and
+         program_metadata_bytes(tb, rb) == b, f"{what}: program metadata round trip")
+    out = []
+    for i, (x, y, z) in enumerate(zip(ta, tv, tb)):
+        if x == y or not META_WIDTHS[i]:
+            out.append(pick(x, y, z, f"{what} table {i}"))
+            continue
+        keys = [r[0] for r in x]
+        need(keys == [r[0] for r in y] and len(set(keys)) == len(keys) and len({r[0] for r in z}) == len(z),
+             f"{what} table {i}: payload changed its rows")
+        rows = {r[0]: list(r) for r in z}
+        for rx, ry in zip(x, y):
+            if rx == ry:
+                continue
+            row = rows.get(rx[0])
+            need(row is not None, f"{what} table {i}: row {rx[0]:08x} is gone from the stock")
+            for k, (old, new) in enumerate(zip(rx, ry)):
+                if old != new:
+                    need(row[k] == old, f"{what} table {i}: row {rx[0]:08x} word {k} changed by both sides")
+                    row[k] = new
+        out.append([tuple(rows[r[0]]) for r in z])
+    return program_metadata_bytes(out, pick(ra, rv, rb, f"{what} rest"))
+
+
+def align_units(gv, uv, gb, ub):
+    """Stock unit index -> payload unit index (None for a unit only the stock has). Darktide
+    1.14.0 dropped program pairs from some materials; units are matched by the cbuffer names in
+    the metadata after them, and a transplanted program must still align with the stock body."""
+    if len(uv) == len(ub):
+        return list(range(len(ub)))
+    def names(segments, i):
+        return tuple(r[0] for r in program_metadata(segments[i + 1])[0][0])
+    sv = [names(gv, i) for i in range(len(uv))]
+    sb = [names(gb, j) for j in range(len(ub))]
+    out = [None] * len(ub)
+    for tag, i1, i2, j1, _ in difflib.SequenceMatcher(None, sv, sb, autojunk=False).get_opcodes():
+        if tag == "equal":
+            for k in range(i2 - i1):
+                out[j1 + k] = i1 + k
+    return out
 
 
 def merge_words(a, v, b, what):
@@ -803,7 +924,7 @@ def capture_stream(a, v, oodle, dxc, programs, exports):
 def rebuild_stream(v, b, entry, recipe, oodle, dxc, cache, stats):
     sv, sb = stream(v), stream(b)
     ta = unpatch(sv["template"], entry["template"])
-    template = pick(ta, sv["template"], sb["template"], "material template")
+    template = merge_template(ta, sv["template"], sb["template"])
     if "shader" not in sv:
         need("shader" not in sb, "the stock material gained shaders")
         return words([sb["version"], 28, len(template), NONE, 0, NONE, 0]) + template
@@ -811,27 +932,36 @@ def rebuild_stream(v, b, entry, recipe, oodle, dxc, cache, stats):
     group = merge_groups(groups_unpatch(sv["group"], entry["group"]), sv["group"], sb["group"])
     gv, uv = device_units(sv["dev"])
     gb, ub = device_units(sb["dev"])
-    need(len(uv) == len(ub), f"frame count changed ({len(uv)} -> {len(ub)})")
     ga = [unpatch(x, entry["segments"].get(str(i))) for i, x in enumerate(gv)]
-    dev = b""
-    for i in range(len(uv)):
-        dev += merge_words(ga[i], gv[i], gb[i], f"device segment {i}")
+    mapping = align_units(gv, uv, gb, ub)
+    dropped = sorted(set(range(len(uv))) - set(mapping))
+    need(not any(str(i) in entry["frames"] for i in dropped), f"an edited frame is gone from the stock ({dropped})")
+    if dropped:
+        stats["frames_dropped"] = len(dropped)
+    # Segment i precedes unit i and holds the metadata of unit i - 1; a dropped unit takes its own along.
+    dev = merge_segment(ga[0], gv[0], gb[0], "device segment 0")
+    for j in range(len(ub)):
+        i = mapping[j]
+        if i is None:
+            dev += ub[j] + gb[j + 1]
+            continue
         key = entry["frames"].get(str(i))
         if key is None:
-            dev += ub[i]
-            continue
-        pv, pb = unit_program(uv[i], oodle), unit_program(ub[i], oodle)
-        cached = (key, sha(pb))
-        if cached not in cache:
-            try:
-                cache[cached] = rebase_program(dxc, recipe["programs"][key], recipe["exports"], pv, pb)
-            except Fail as exc:
-                raise Fail(f"frame {i}: {exc}") from None
-        out, row = cache[cached]
-        stats["programs"] += 1
-        stats["stock_changed"] += row["stock_changed"]
-        dev += wrap_program(out)
-    dev += merge_words(ga[-1], gv[-1], gb[-1], "device tail segment")
+            dev += ub[j]
+        else:
+            pv, pb = unit_program(uv[i], oodle), unit_program(ub[j], oodle)
+            cached = (key, sha(pb))
+            if cached not in cache:
+                try:
+                    cache[cached] = rebase_program(dxc, recipe["programs"][key], recipe["exports"], pv, pb)
+                except Fail as exc:
+                    raise Fail(f"frame {i} (stock {j}): {exc}") from None
+            out, row = cache[cached]
+            stats["programs"] += 1
+            stats["stock_changed"] += row["stock_changed"]
+            dev += wrap_program(out)
+        dev += merge_segment(ga[i + 1], gv[i + 1], gb[j + 1],
+                             "device tail segment" if j == len(ub) - 1 else f"device segment {j + 1}")
     dv = default_rows(sv["defaults"])
     da = default_rows(unpatch(defaults_bytes(dv), entry["defaults"]))
     defaults = defaults_bytes(pick(da, dv, default_rows(sb["defaults"]), "shader defaults"))
@@ -1005,9 +1135,11 @@ def rebuild_host(payload, stock, entry, sources, oodle):
         if "source" in row:
             src = {key_of(s): s for s in sources[row["source"]]["records"]}.get(row["source_record"])
             need(src is not None, f"clone source {row['source_record']} is gone from {row['source']}")
-            need(src["desc"] == r["desc"] and src["vars"][0][1] == r["vars"][0][1], "clone source layout changed")
+            # A new particle version (108 in Darktide 1.14.0) changes the record's size: the clone takes
+            # its source's layout, and apply_swaps finds each identifier by its unique occurrence.
+            need(src["z"] == r["z"] and src["mode"] == r["mode"] and len(src["vars"]) == 1, "clone source header changed")
             data = apply_swaps(src["vars"][0][0], row["swaps"], row["source_record"])
-            r = dict(r, vars=[(data, r["vars"][0][1])])
+            r = dict(r, desc=src["desc"], vars=[(data, src["vars"][0][1])])
         out.append(r)
     # The payload keeps the stock header block (checked when recording), so the new stock's is used.
     return bundle8.pack(bundle_stored(b["block"], out), oodle)
@@ -1184,7 +1316,8 @@ def main():
     print(f"{len(outputs)} files rebuilt; {sum(r['origin_changed'] for r in report)} stock origins changed; "
           f"{sum(r['unchanged'] for r in report)} identical to the payload they were rebuilt from; "
           f"{sum(r['programs'] for r in report)} programs transplanted "
-          f"({sum(r['stock_changed'] for r in report)} onto changed stock)")
+          f"({sum(r['stock_changed'] for r in report)} onto changed stock); "
+          f"{sum(r.get('frames_dropped', 0) for r in report)} payload frames dropped with the stock's")
     folder = MOD / "analysis" / ("rebuild-" + sha("".join(r["origin_sha256"] for r in report).encode())[:12])
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.json").write_text(json.dumps({"dxc": dxc.version, "game": str(args.game), "out": str(args.out),
