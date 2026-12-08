@@ -75,6 +75,11 @@ custom effects off instead of mixing incompatible files. Use one of the two mods
 resource-replacement mods may conflict in the same way; RainbowBarrels and
 BurningTertium do not.
 
+Version 1.4.6 rebuilds all 166 files for Darktide 1.14 (new material, shader
+and particle formats, and changed material buffers). Tested on Darktide 1.14.1:
+all 166 files active after a restart, no errors in the hub or the Psykanium;
+the flame, impact and Soulblaze colours were not looked at yet.
+
 Version 1.4.5 fixes the same message appearing on every start when another
 mod loads flamer effects at startup (for example VFX Swapper): Reforge library
 3 serves replaced game files as soon as the mod loads. Tested in game on

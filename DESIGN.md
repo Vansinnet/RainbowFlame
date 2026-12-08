@@ -1,7 +1,7 @@
 # RainbowFlame design notes
 
-Status 2026-11-21: 1.4.5, ModID `RainbowFlame`, released: tag `v1.4.5` (Nexus 1.4.5). It ships 166 Reforge files and Reforge library 3.
-The payload is unchanged since 1.4.1; 1.4.4 and 1.4.5 changed only `scripts/mods/RainbowFlame/reforge.lua` (Reforge library 2, then 3).
+Status 2026-12-08: 1.4.6, ModID `RainbowFlame`, released: tag `v1.4.6` (Nexus 1.4.6). It ships 166 Reforge files and Reforge library 3.
+1.4.6 is the payload rebuilt for Darktide 1.14 (Runtime status); 1.4.4 and 1.4.5 changed only `scripts/mods/RainbowFlame/reforge.lua` (Reforge library 2, then 3).
 Verified: `reforge verify` 166 of 166 offline (2026-10-27, Darktide 1.13.3), and in game what Runtime status lists.
 A mission and a teammate's flame are not seen in game (the list at the end). Coexistence with Polychromatic is not tested and will not be: the user does not use it, and wrote the test off on 2026-11-22.
 
@@ -107,7 +107,7 @@ start, `/reforge` all active, and the staff, flamer, impact and Soulblaze colour
 
 What has been built and not yet seen in the game, one line per test (format in `docs/testing.md`; `python -I tools\mod-status.py --open-tests` lists every mod's). Remove a line when its test has been run and record the result under Runtime status. Older "untested" notes elsewhere in this file are history: this list is the current one.
 
-- [psykanium] Start the game fresh with RainbowFlame enabled on Darktide 1.14.0, run `/reforge`, then fire the Purgatus staff and a flamer at a wall and an enemy with Rainbow on and with a custom Color, and look at Soulblaze on enemies -> 166 files active, the flames, impacts and Soulblaze take the chosen colours, no flat squares, no RainbowFlame error in the log. (unreleased; open since 2026-12-08)
+- [psykanium] Start the game fresh with RainbowFlame enabled on Darktide 1.14.0, run `/reforge`, then fire the Purgatus staff and a flamer at a wall and an enemy with Rainbow on and with a custom Color, and look at Soulblaze on enemies -> 166 files active, the flames, impacts and Soulblaze take the chosen colours, no flat squares, no RainbowFlame error in the log. (released; open since 2026-12-08)
 
 ## In-game tests written off
 Written off 2026-11-22: the user judged these to confirm features that already work for players; only tests that could reveal a hidden problem (a log error, something left on screen or in memory, a stuck input) stay open. Never run; kept as a record of what was not seen in game.
